@@ -217,14 +217,72 @@
       padding-right: 44px;
     }
 
-    .fields,
-    .subfields {
+    .location-grid {
       display: grid;
-      gap: 16px;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 16px;
     }
 
-    .subfields {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+    .location-tile {
+      min-height: 64px;
+      padding: 10px 12px;
+      background: var(--surface-3);
+      color: var(--ink);
+      border: 1px solid #434b5b;
+      font-weight: 700;
+    }
+
+    .location-tile:hover,
+    .location-tile[aria-expanded="true"] {
+      border-color: var(--accent);
+    }
+
+    .location-tile:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .other-location,
+    .movement-batch .actions {
+      margin-top: 16px;
+    }
+
+    .pending-movements {
+      max-height: 190px;
+      overflow-y: auto;
+      margin: 12px 0 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .pending-movements li {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      justify-content: space-between;
+      padding: 8px 0;
+      border-top: 1px solid var(--border);
+      overflow-wrap: anywhere;
+    }
+
+    .pending-movement-details {
+      display: grid;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .pending-movements span {
+      color: var(--muted);
+    }
+
+    .remove-movement {
+      flex-shrink: 0;
+      min-height: 44px;
+      padding: 8px 10px;
+      border: 1px solid rgba(251, 113, 133, 0.35);
+      background: var(--surface-3);
+      color: var(--danger);
     }
 
     .actions {
@@ -262,6 +320,23 @@
       color: var(--ink);
       font-weight: 600;
       border: 1px solid var(--border);
+    }
+
+    .capture-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .capture-toolbar .section-title {
+      margin: 0;
+    }
+
+    .manual-entry-button {
+      min-height: 44px;
     }
 
     .camera {
@@ -397,9 +472,33 @@
         padding: 20px;
       }
 
-      .choice-grid,
-      .subfields {
+      .choice-grid {
         grid-template-columns: 1fr;
+      }
+
+      .location-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .manual-entry-button {
+        width: 100%;
+      }
+    }
+
+    @media (max-width: 420px) {
+      body {
+        padding: 12px;
+      }
+
+      .app,
+      #movementLocationView .section {
+        padding: 14px;
+      }
+
+      .location-tile {
+        padding-inline: 6px;
+        font-size: 0.875rem;
+        overflow-wrap: anywhere;
       }
     }
   </style>
@@ -428,7 +527,7 @@
         <div class="choice-grid">
           <div class="choice-card">
             <h2>Mouvement</h2>
-            <p>Choix de l'emplacement, ouverture de la caméra, validation du scan puis envoi.</p>
+            <p>Choix de l'emplacement, scan ou saisie manuelle, puis envoi groupé.</p>
             <button id="goMovementBtn" class="primary" type="button">Ouvrir Mouvement</button>
           </div>
           <div class="choice-card">
@@ -440,63 +539,41 @@
       </div>
 
       <div id="movementLocationView" class="view">
+        <div id="movementBatch" class="section movement-batch hidden">
+          <h2 id="batchTitle" class="section-title">Bouteilles en attente</h2>
+          <ul id="pendingMovements" class="pending-movements" aria-labelledby="batchTitle"></ul>
+          <div id="batchActions" class="actions">
+            <button id="sendBatchBtn" class="primary" type="button">Envoyer le lot</button>
+          </div>
+          <div id="batchStatusWrap" class="hidden" style="margin-top: 12px;">
+            <div id="batchStatus" class="status" role="status"></div>
+          </div>
+        </div>
+
         <div class="section">
           <h2 class="section-title">Mouvement</h2>
-          <p class="hint" style="margin-bottom: 16px;">Choisis d'abord l'emplacement. La caméra s'ouvrira ensuite automatiquement.</p>
-          <div class="fields">
-            <div>
-              <label for="location">Emplacement</label>
-              <select id="location">
-                <option value="">Choisir</option>
-                <option value="RESERVE CIS">RESERVE CIS</option>
-                <option value="FPT">FPT</option>
-                <option value="BEA">BEA</option>
-                <option value="EPS">EPS</option>
-                <option value="CCEMS">CCEMS</option>
-                <option value="VAR">VAR</option>
-                <option value="CHARIOT">CHARIOT</option>
-                <option value="LOG">LOG</option>
-                <option value="RESERVE TAMPON">RESERVE TAMPON</option>
-                <option value="PLUS PRESENT AU CS">PLUS PRÉSENT AU CS</option>
-                <option value="AUTRE">AUTRE</option>
-              </select>
-            </div>
+          <p id="locationHint" class="hint">Choisis l'emplacement de la bouteille. La caméra s'ouvrira automatiquement.</p>
+          <div id="locationGrid" class="location-grid" role="group" aria-labelledby="locationHint">
+            <button class="location-tile" type="button" data-location="RESERVE CIS">RÉSERVE CIS</button>
+            <button class="location-tile" type="button" data-location="FPT">FPT</button>
+            <button class="location-tile" type="button" data-location="BEA">BEA</button>
+            <button class="location-tile" type="button" data-location="EPS">EPS</button>
+            <button class="location-tile" type="button" data-location="CCEMS">CCEMS</button>
+            <button class="location-tile" type="button" data-location="VAR">VAR</button>
+            <button class="location-tile" type="button" data-location="LOG GONFLAGE">LOG GONFLAGE</button>
+            <button class="location-tile" type="button" data-location="LOG MAINTENANCE">LOG MAINTENANCE</button>
+            <button class="location-tile" type="button" data-location="JOG">JOG</button>
+            <button class="location-tile" type="button" data-location="PLUS PRESENT AU CS">PLUS PRESENTE AU CS (DEBUG)</button>
+            <button id="otherTile" class="location-tile" type="button" aria-expanded="false" aria-controls="otherWrap">AUTRE CS</button>
           </div>
 
-          <div id="subfields" class="subfields hidden" style="margin-top: 16px;">
-            <div id="chariotWrap" class="hidden">
-              <label for="chariotNumber">Numéro de chariot</label>
-              <select id="chariotNumber">
-                <option value="">Choisir</option>
-                <option value="1">1</option>
-                <option value="2">2</option>
-                <option value="3">3</option>
-                <option value="4">4</option>
-                <option value="5">5</option>
-                <option value="6">6</option>
-                <option value="7">7</option>
-                <option value="8">8</option>
-                <option value="9">9</option>
-                <option value="10">10</option>
-                <option value="11">11</option>
-                <option value="12">12</option>
-              </select>
+          <form id="otherWrap" class="other-location hidden">
+            <label for="otherLocation">Préciser l'emplacement</label>
+            <input id="otherLocation" type="text" placeholder="Saisir l'emplacement" required>
+            <div class="actions" style="margin-top: 12px;">
+              <button id="otherContinueBtn" class="secondary" type="submit" disabled>Continuer vers le scan</button>
             </div>
-
-            <div id="logWrap" class="hidden">
-              <label for="logType">Type de LOG</label>
-              <select id="logType">
-                <option value="">Choisir</option>
-                <option value="GONFLAGE">GONFLAGE</option>
-                <option value="MAINTENANCE">MAINTENANCE</option>
-              </select>
-            </div>
-
-            <div id="otherWrap" class="hidden" style="grid-column: 1 / -1;">
-              <label for="otherLocation">Préciser l'emplacement</label>
-              <input id="otherLocation" type="text" placeholder="Saisir l'emplacement">
-            </div>
-          </div>
+          </form>
         </div>
 
         <div class="actions">
@@ -507,11 +584,17 @@
       <div id="movementScanView" class="view">
         <div class="section">
           <h2 class="section-title">Mouvement</h2>
-          <div id="movementLocationPill" class="pill">Emplacement : en attente</div>
+          <div class="actions">
+            <div id="movementLocationPill" class="pill" tabindex="-1">Emplacement : en attente</div>
+            <button id="backFromScanBtn" class="secondary" type="button">Retour aux emplacements</button>
+          </div>
         </div>
 
         <div id="cameraPanel" class="section">
-          <h2 class="section-title">Caméra</h2>
+          <div class="capture-toolbar">
+            <h2 class="section-title">Caméra</h2>
+            <button id="openManualBtn" class="primary manual-entry-button" type="button">Saisie manuelle</button>
+          </div>
           <div class="camera">
             <div id="reader"></div>
             <div id="liveDetectedText" class="camera-live-text hidden" aria-live="polite"></div>
@@ -521,18 +604,18 @@
               <label for="zoomRange">Zoom</label>
               <input id="zoomRange" type="range" min="1" max="1" step="0.1" value="1">
             </div>
-            <p id="cameraNote" class="hint">La caméra se ferme automatiquement après 10 secondes si aucun scan valide n'est détecté.</p>
+            <p class="hint">La caméra se ferme automatiquement après 10 secondes si aucun scan valide n'est détecté.</p>
           </div>
           <div id="lastReadout" class="summary-card" style="margin-top: 12px;"><strong>Dernière lecture :</strong> en attente</div>
           <div id="cameraStatus" class="status" style="margin-top: 12px;">En attente d'un scan valide.</div>
-          <div class="actions" style="margin-top: 12px;">
-            <button id="openManualBtn" class="secondary" type="button">Scan manuel</button>
-          </div>
         </div>
 
-        <div id="manualPanel" class="section hidden">
-          <h2 class="section-title">Saisie manuelle</h2>
-          <p class="hint" style="margin-bottom: 16px;">Le scan n'a pas abouti à temps. Renseigne la BAIR manuellement.</p>
+        <form id="manualPanel" class="section hidden">
+          <div class="capture-toolbar">
+            <h2 class="section-title">Saisie manuelle</h2>
+            <button id="scanWithCameraBtn" class="secondary" type="button">Scanner avec la caméra</button>
+          </div>
+          <div id="manualStatus" class="status hidden" role="status" style="margin-bottom: 12px;"></div>
           <label for="manualType">Type BAIR</label>
           <select id="manualType">
             <option value="BAIR91C">BAIR91C</option>
@@ -541,28 +624,25 @@
           <label for="manualCode" style="margin-top: 12px;">Numéro</label>
           <input id="manualCode" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="Ex. 1240">
           <div class="actions" style="margin-top: 12px;">
-            <button id="manualSendBtn" class="primary" type="button" disabled>Envoyer la saisie manuelle</button>
+            <button id="manualStayBtn" class="primary" type="submit" disabled>Ajouter et rester ici</button>
+            <button id="manualChangeLocationBtn" class="secondary" type="submit" disabled>Ajouter et changer d’emplacement</button>
           </div>
-          <div id="manualStatus" class="status" style="margin-top: 12px;">En attente d'un envoi manuel.</div>
-        </div>
-
-        <div class="actions">
-          <button id="cancelMovementBtn" class="secondary" type="button">Annuler</button>
-        </div>
+        </form>
       </div>
 
       <div id="resultView" class="view">
         <div class="section">
-          <h2 class="section-title">Résultat</h2>
+          <h2 class="section-title">Scan détecté</h2>
           <div class="summary">
-            <div id="resultLocation" class="summary-card"><strong>Emplacement :</strong> en attente</div>
-            <div id="resultCode" class="summary-card"><strong>Contenu du scan :</strong> en attente</div>
-            <div id="resultStatus" class="status">En attente.</div>
+            <div class="summary-card"><strong>Emplacement :</strong> <span id="resultLocation"></span></div>
+            <div class="summary-card"><strong>Bouteille :</strong> <span id="resultCode"></span></div>
           </div>
         </div>
 
         <div class="actions">
-          <button id="newScanBtn" class="primary" type="button">Nouveau scan</button>
+          <button id="scanStayBtn" class="primary" type="button">Ajouter et rester ici</button>
+          <button id="scanChangeLocationBtn" class="secondary" type="button">Ajouter et changer d’emplacement</button>
+          <button id="cancelScanResultBtn" class="secondary" type="button">Annuler</button>
         </div>
       </div>
 
@@ -595,17 +675,16 @@
     const BAIR_PATTERN = /^(BAIR91C|BAIR91) \d{4}$/;
     const SCAN_TIMEOUT_MS = 10000;
 
-    let qrCodeScanner = null;
-    let cameraRunning = false;
-    let cameraStarting = false;
-    let cameraStopping = false;
+    let cameraSession = null;
+    let cameraCleanup = Promise.resolve();
     let sendInFlight = false;
     let searchInFlight = false;
-    let hasHandledScan = false;
     let scanTimeoutId = null;
     let currentMovementLocation = "";
+    let scannedCode = "";
     let scannerLibraryReady = false;
     let zoomSupported = false;
+    const pendingMovements = [];
 
     const views = {
       home: document.getElementById("homeView"),
@@ -620,39 +699,46 @@
     const goMovementBtn = document.getElementById("goMovementBtn");
     const goConsultationBtn = document.getElementById("goConsultationBtn");
     const backFromLocationBtn = document.getElementById("backFromLocationBtn");
-    const cancelMovementBtn = document.getElementById("cancelMovementBtn");
-    const newScanBtn = document.getElementById("newScanBtn");
+    const backFromScanBtn = document.getElementById("backFromScanBtn");
+    const scanStayBtn = document.getElementById("scanStayBtn");
+    const scanChangeLocationBtn = document.getElementById("scanChangeLocationBtn");
+    const cancelScanResultBtn = document.getElementById("cancelScanResultBtn");
     const backFromConsultationBtn = document.getElementById("backFromConsultationBtn");
 
-    const locationField = document.getElementById("location");
-    const chariotWrap = document.getElementById("chariotWrap");
-    const chariotNumberField = document.getElementById("chariotNumber");
-    const logWrap = document.getElementById("logWrap");
-    const logTypeField = document.getElementById("logType");
+    const locationTiles = document.querySelectorAll("#locationGrid .location-tile");
+    const otherTile = document.getElementById("otherTile");
     const otherWrap = document.getElementById("otherWrap");
     const otherLocationField = document.getElementById("otherLocation");
-    const subfields = document.getElementById("subfields");
+    const otherContinueBtn = document.getElementById("otherContinueBtn");
+
+    const movementBatch = document.getElementById("movementBatch");
+    const batchTitle = document.getElementById("batchTitle");
+    const pendingMovementsList = document.getElementById("pendingMovements");
+    const batchActions = document.getElementById("batchActions");
+    const sendBatchBtn = document.getElementById("sendBatchBtn");
+    const batchStatusWrap = document.getElementById("batchStatusWrap");
+    const batchStatus = document.getElementById("batchStatus");
 
     const movementLocationPill = document.getElementById("movementLocationPill");
     const cameraPanel = document.getElementById("cameraPanel");
     const manualPanel = document.getElementById("manualPanel");
     const readerId = "reader";
     const liveDetectedText = document.getElementById("liveDetectedText");
-    const cameraNote = document.getElementById("cameraNote");
     const lastReadout = document.getElementById("lastReadout");
     const cameraStatusBox = document.getElementById("cameraStatus");
     const openManualBtn = document.getElementById("openManualBtn");
+    const scanWithCameraBtn = document.getElementById("scanWithCameraBtn");
     const zoomWrap = document.getElementById("zoomWrap");
     const zoomRange = document.getElementById("zoomRange");
 
     const manualTypeField = document.getElementById("manualType");
     const manualCodeField = document.getElementById("manualCode");
-    const manualSendBtn = document.getElementById("manualSendBtn");
+    const manualStayBtn = document.getElementById("manualStayBtn");
+    const manualChangeLocationBtn = document.getElementById("manualChangeLocationBtn");
     const manualStatusBox = document.getElementById("manualStatus");
 
     const resultLocation = document.getElementById("resultLocation");
     const resultCode = document.getElementById("resultCode");
-    const resultStatus = document.getElementById("resultStatus");
 
     const searchTypeField = document.getElementById("searchType");
     const searchCodeField = document.getElementById("searchCode");
@@ -694,94 +780,42 @@
       }
     }
 
-    function setLastReadout(value = "", label = "Dernière lecture") {
-      const cleanValue = String(value || "").trim();
-      lastReadout.innerHTML = cleanValue
-        ? `<strong>${label} :</strong> ${cleanValue}`
-        : `<strong>${label} :</strong> en attente`;
+    function setReadout(target, label, value) {
+      const prefix = document.createElement("strong");
+      prefix.textContent = `${label} :`;
+      target.replaceChildren(prefix, ` ${value}`);
     }
 
-    function setLiveDetectedText(value = "", label = "Lecture") {
-      const cleanValue = String(value || "").trim();
-
-      if (!cleanValue) {
-        liveDetectedText.textContent = "";
-        liveDetectedText.classList.add("hidden");
-        return;
-      }
-
-      liveDetectedText.innerHTML = `<strong>${label} :</strong> ${cleanValue}`;
-      liveDetectedText.classList.remove("hidden");
-    }
-
-    function getResolvedLocation() {
-      const baseLocation = locationField.value.trim();
-
-      if (!baseLocation) return "";
-      if (baseLocation === "CHARIOT") {
-        return chariotNumberField.value ? `CHARIOT ${chariotNumberField.value}` : "";
-      }
-      if (baseLocation === "LOG") {
-        return logTypeField.value ? `LOG ${logTypeField.value}` : "";
-      }
-      if (baseLocation === "AUTRE") {
-        return otherLocationField.value.trim();
-      }
-
-      return baseLocation;
-    }
-
-    function updateLocationFields() {
-      const baseLocation = locationField.value;
-      const showChariot = baseLocation === "CHARIOT";
-      const showLog = baseLocation === "LOG";
-      const showOther = baseLocation === "AUTRE";
-
-      subfields.classList.toggle("hidden", !showChariot && !showLog && !showOther);
-      chariotWrap.classList.toggle("hidden", !showChariot);
-      logWrap.classList.toggle("hidden", !showLog);
-      otherWrap.classList.toggle("hidden", !showOther);
-
-      if (!showChariot) chariotNumberField.value = "";
-      if (!showLog) logTypeField.value = "";
-      if (!showOther) otherLocationField.value = "";
-
-      updateMovementControls();
-    }
-
-    function updateMovementControls() {
-      const manualValue = buildBairCode(manualTypeField.value, manualCodeField.value);
-      manualSendBtn.disabled = !currentMovementLocation || !manualValue || sendInFlight;
-    }
-
-    function resetMovementChoice() {
-      locationField.value = "";
-      chariotNumberField.value = "";
-      logTypeField.value = "";
+    function closeOtherLocation() {
+      otherTile.setAttribute("aria-expanded", "false");
+      otherWrap.classList.add("hidden");
       otherLocationField.value = "";
-      currentMovementLocation = "";
-      updateLocationFields();
+      otherContinueBtn.disabled = true;
+    }
+
+    function updateManualControls() {
+      const manualValue = buildBairCode(manualTypeField.value, manualCodeField.value);
+      const disabled = !currentMovementLocation || !isValidBairCode(manualValue);
+      manualStayBtn.disabled = disabled;
+      manualChangeLocationBtn.disabled = disabled;
+    }
+
+    function resetManualEntry() {
+      manualCodeField.value = "";
+      manualStatusBox.classList.add("hidden");
+      updateManualControls();
     }
 
     function resetMovementScanState() {
-      hasHandledScan = false;
-      setLiveDetectedText("");
-      setLastReadout("");
+      scannedCode = "";
+      liveDetectedText.classList.add("hidden");
+      liveDetectedText.textContent = "";
+      setReadout(lastReadout, "Dernière lecture", "en attente");
       setStatus(cameraStatusBox, "En attente d'un scan valide.");
-      setStatus(manualStatusBox, "En attente d'un envoi manuel.");
       cameraPanel.classList.remove("hidden");
       manualPanel.classList.add("hidden");
-      cameraNote.textContent = "La caméra se ferme automatiquement après 10 secondes si aucun scan valide n'est détecté.";
-      manualCodeField.value = "";
       zoomWrap.classList.remove("visible");
-      zoomSupported = false;
-      updateMovementControls();
-    }
-
-    function resetResultView() {
-      resultLocation.innerHTML = "<strong>Emplacement :</strong> en attente";
-      resultCode.innerHTML = "<strong>Contenu du scan :</strong> en attente";
-      setStatus(resultStatus, "En attente.");
+      resetManualEntry();
     }
 
     function cancelScanTimeout() {
@@ -791,18 +825,13 @@
       }
     }
 
-    function openManualFallback(reason = "timeout") {
-      cancelScanTimeout();
+    function openManualFallback(message = "") {
+      stopCamera();
       cameraPanel.classList.add("hidden");
       manualPanel.classList.remove("hidden");
-      const timeoutMessage = `Aucun scan valide détecté en ${SCAN_TIMEOUT_MS / 1000} secondes.`;
-      setStatus(
-        cameraStatusBox,
-        reason === "manual" ? "Passage en saisie manuelle." : timeoutMessage,
-        reason === "manual" ? "" : "error"
-      );
-      cameraNote.textContent = "La caméra a été fermée. Utilise maintenant la saisie manuelle.";
-      updateMovementControls();
+      setStatus(manualStatusBox, message, message ? "error" : "");
+      manualStatusBox.classList.toggle("hidden", !message);
+      updateManualControls();
     }
 
     async function waitForScannerLibrary(timeoutMs = 4000) {
@@ -840,52 +869,47 @@
 
       if (isLandscape) {
         return {
-          width: Math.max(260, Math.floor(viewfinderWidth * 0.82)),
-          height: Math.max(120, Math.floor(minEdge * 0.36))
+          width: Math.min(viewfinderWidth, Math.max(260, Math.floor(viewfinderWidth * 0.82))),
+          height: Math.min(viewfinderHeight, Math.max(120, Math.floor(minEdge * 0.36)))
         };
       }
 
       return {
-        width: Math.max(220, Math.floor(viewfinderWidth * 0.88)),
-        height: Math.max(110, Math.floor(minEdge * 0.30))
+        width: Math.min(viewfinderWidth, Math.max(220, Math.floor(viewfinderWidth * 0.88))),
+        height: Math.min(viewfinderHeight, Math.max(110, Math.floor(minEdge * 0.30)))
       };
     }
 
-    async function stopCamera() {
+    function stopCamera() {
       cancelScanTimeout();
-
-      if (cameraStopping) return;
-
-      if (!qrCodeScanner || !cameraRunning) {
-        cameraRunning = false;
-        qrCodeScanner = null;
-        zoomWrap.classList.remove("visible");
-        return;
-      }
-
-      try {
-        cameraStopping = true;
-        await qrCodeScanner.stop();
-        await qrCodeScanner.clear();
-      } catch (error) {
-      } finally {
-        cameraRunning = false;
-        qrCodeScanner = null;
-        cameraStopping = false;
-        zoomWrap.classList.remove("visible");
-      }
-    }
-
-    async function detectZoomAvailability() {
+      const session = cameraSession;
+      cameraSession = null;
       zoomSupported = false;
       zoomWrap.classList.remove("visible");
 
-      if (!qrCodeScanner || typeof qrCodeScanner.getRunningTrackCapabilities !== "function") {
+      if (!session?.scanner) return;
+
+      // A manual entry can begin while the camera is still opening.
+      cameraCleanup = cameraCleanup.then(async () => {
+        try {
+          await session.started;
+          await session.scanner.stop();
+        } finally {
+          await session.scanner.clear();
+        }
+      }).catch(() => {});
+    }
+
+    function detectZoomAvailability(scanner) {
+      zoomSupported = false;
+      zoomWrap.classList.remove("visible");
+
+      if (typeof scanner.getRunningTrackCapabilities !== "function") {
         return;
       }
 
       try {
-        const capabilities = qrCodeScanner.getRunningTrackCapabilities() || {};
+        const capabilities = scanner.getRunningTrackCapabilities() || {};
         const zoom = capabilities.zoom;
 
         if (!zoom || typeof zoom.min !== "number" || typeof zoom.max !== "number") {
@@ -903,12 +927,13 @@
     }
 
     async function applyZoom(value) {
-      if (!zoomSupported || !qrCodeScanner || typeof qrCodeScanner.applyVideoConstraints !== "function") {
+      const scanner = cameraSession?.scanner;
+      if (!zoomSupported || !scanner || typeof scanner.applyVideoConstraints !== "function") {
         return;
       }
 
       try {
-        await qrCodeScanner.applyVideoConstraints({
+        await scanner.applyVideoConstraints({
           advanced: [{ zoom: Number(value) }]
         });
       } catch (error) {
@@ -916,71 +941,68 @@
     }
 
     async function startCamera() {
-      if (!currentMovementLocation || cameraRunning || cameraStarting) {
-        return;
-      }
+      const session = { scanner: null, started: null };
+      cameraSession = session;
+      await cameraCleanup;
+      if (cameraSession !== session) return;
 
       const scannerLoaded = await waitForScannerLibrary();
+      if (cameraSession !== session) return;
       if (!scannerLoaded) {
-        setStatus(cameraStatusBox, "La librairie de scan n'est pas chargée.", "error");
-        openManualFallback();
+        openManualFallback("Le lecteur de codes-barres n'a pas pu se charger.");
         return;
       }
 
       try {
-        cameraStarting = true;
-        qrCodeScanner = getScannerInstance();
+        session.scanner = getScannerInstance();
 
-        await qrCodeScanner.start(
+        session.started = session.scanner.start(
           { facingMode: "environment" },
           {
             fps: 10,
             qrbox: getScanBox,
             disableFlip: false
           },
-          async (decodedText) => {
-            await handleScanCandidate(decodedText);
+          (decodedText) => {
+            if (cameraSession === session) handleScanCandidate(decodedText);
           },
           () => {}
         );
+        await session.started;
+        if (cameraSession !== session) return;
 
-        cameraRunning = true;
         setStatus(cameraStatusBox, "Caméra active. Scan en attente...");
-        await detectZoomAvailability();
-        cancelScanTimeout();
-        scanTimeoutId = window.setTimeout(async () => {
-          if (!hasHandledScan) {
-            await stopCamera();
-            openManualFallback();
-          }
+        detectZoomAvailability(session.scanner);
+        scanTimeoutId = window.setTimeout(() => {
+          if (cameraSession !== session) return;
+          openManualFallback(`Aucun scan valide détecté en ${SCAN_TIMEOUT_MS / 1000} secondes.`);
         }, SCAN_TIMEOUT_MS);
-      } catch (error) {
-        setStatus(cameraStatusBox, "Impossible d'ouvrir la caméra : " + error.message, "error");
-        openManualFallback();
-      } finally {
-        cameraStarting = false;
+      } catch {
+        if (cameraSession === session) {
+          openManualFallback("Impossible d'ouvrir la caméra. Tu peux saisir la bouteille manuellement.");
+        }
       }
     }
 
-    async function handleScanCandidate(decodedText) {
+    function handleScanCandidate(decodedText) {
       const cleanValue = String(decodedText || "").trim();
+      if (!cleanValue) return;
 
-      if (!cleanValue || hasHandledScan) {
-        return;
-      }
-
-      setLiveDetectedText(cleanValue, "Lecture");
-      setLastReadout(cleanValue);
+      setReadout(liveDetectedText, "Lecture", cleanValue);
+      liveDetectedText.classList.remove("hidden");
+      setReadout(lastReadout, "Dernière lecture", cleanValue);
 
       if (!isValidBairCode(cleanValue)) {
         setStatus(cameraStatusBox, "Code ignoré : format attendu BAIR91C XXXX ou BAIR91 XXXX.", "error");
         return;
       }
 
-      hasHandledScan = true;
-      setStatus(cameraStatusBox, "Scan valide détecté. Envoi en cours...");
-      await stopCamera();
-      await submitMovement(cleanValue, "scan");
+      stopCamera();
+      scannedCode = cleanValue;
+      resultLocation.textContent = currentMovementLocation;
+      resultCode.textContent = scannedCode;
+      showView("result");
+      scanStayBtn.focus();
     }
 
     async function sendToGoogleSheets(location, qrData) {
@@ -1005,71 +1027,120 @@
       return data;
     }
 
-    function showResultView(location, code, sourceLabel) {
-      resultLocation.innerHTML = `<strong>Emplacement :</strong> ${location}`;
-      resultCode.innerHTML = `<strong>Contenu du scan :</strong> ${code}<br><strong>Origine :</strong> ${sourceLabel}`;
-      setStatus(resultStatus, "Envoi en cours...");
-      showView("result");
+    function renderBatch(message = "", statusType = "") {
+      const count = pendingMovements.length;
+      backFromScanBtn.textContent = count ? `Voir le lot (${count})` : "Retour aux emplacements";
+      movementBatch.classList.toggle("hidden", !count && !message);
+      batchTitle.textContent = count ? `${count} bouteille${count > 1 ? "s" : ""} en attente` : "Envoi des mouvements";
+      pendingMovementsList.replaceChildren(...pendingMovements.map((movement) => {
+        const { location, qrData } = movement;
+        const item = document.createElement("li");
+        const details = document.createElement("div");
+        const code = document.createElement("strong");
+        const destination = document.createElement("span");
+        const removeBtn = document.createElement("button");
+        details.className = "pending-movement-details";
+        code.textContent = qrData;
+        destination.textContent = location;
+        details.append(code, destination);
+
+        removeBtn.type = "button";
+        removeBtn.className = "remove-movement";
+        removeBtn.textContent = "Supprimer";
+        removeBtn.setAttribute("aria-label", `Supprimer ${qrData} du lot (${location})`);
+        removeBtn.disabled = sendInFlight;
+        removeBtn.addEventListener("click", () => removePendingMovement(movement));
+
+        item.append(details, removeBtn);
+        return item;
+      }));
+      batchActions.classList.toggle("hidden", !count);
+      batchStatusWrap.classList.toggle("hidden", !message);
+      setStatus(batchStatus, message, statusType);
+      sendBatchBtn.disabled = sendInFlight || !count;
+      backFromLocationBtn.disabled = sendInFlight;
+      locationTiles.forEach((tile) => { tile.disabled = sendInFlight; });
+      otherLocationField.disabled = sendInFlight;
+      otherContinueBtn.disabled = sendInFlight || !otherLocationField.value.trim();
     }
 
-    async function submitMovement(code, sourceLabel) {
-      if (!currentMovementLocation || !isValidBairCode(code) || sendInFlight) {
-        return;
-      }
+    function removePendingMovement(movement) {
+      const index = pendingMovements.indexOf(movement);
+      if (sendInFlight || index === -1) return;
+
+      pendingMovements.splice(index, 1);
+      renderBatch();
+      const nextRow = pendingMovementsList.children[Math.min(index, pendingMovements.length - 1)];
+      const nextControl = nextRow?.querySelector("button") || locationTiles[0];
+      nextControl.focus();
+    }
+
+    async function sendMovementBatch() {
+      if (sendInFlight || !pendingMovements.length) return;
 
       sendInFlight = true;
-      showResultView(currentMovementLocation, code, sourceLabel === "scan" ? "Scan caméra" : "Saisie manuelle");
+      const total = pendingMovements.length;
+      let message = "";
+      let statusType = "ok";
 
       try {
-        await sendToGoogleSheets(currentMovementLocation, code);
-        setStatus(resultStatus, "Envoyé avec succès.", "ok");
+        while (pendingMovements.length) {
+          const { location, qrData } = pendingMovements[0];
+          renderBatch(`Envoi ${total - pendingMovements.length + 1} sur ${total} en cours…`);
+          await sendToGoogleSheets(location, qrData);
+          // Remove only rows acknowledged by the existing Sheets endpoint.
+          pendingMovements.shift();
+        }
+        message = total === 1 ? "1 bouteille enregistrée." : `${total} bouteilles enregistrées.`;
       } catch (error) {
-        setStatus(resultStatus, "Échec de l'envoi : " + error.message, "error");
+        statusType = "error";
+        const confirmed = total - pendingMovements.length;
+        message = `Envoi interrompu. ${confirmed} sur ${total} confirmé(s). ${error.message}`;
       } finally {
         sendInFlight = false;
-        updateMovementControls();
+        renderBatch(message, statusType);
       }
     }
 
-    async function launchMovementFlow() {
-      const resolvedLocation = getResolvedLocation();
+    function launchMovementFlow(location) {
+      if (sendInFlight || !location) return;
 
-      if (!resolvedLocation) {
-        return;
-      }
-
-      currentMovementLocation = resolvedLocation;
+      currentMovementLocation = location;
+      closeOtherLocation();
       movementLocationPill.textContent = `Emplacement : ${currentMovementLocation}`;
+      startMovementCapture();
+    }
+
+    function startMovementCapture() {
       resetMovementScanState();
       showView("movementScan");
-      await startCamera();
+      movementLocationPill.focus();
+      startCamera();
     }
 
-    async function exitMovementFlow(goTo = "home") {
-      await stopCamera();
-      resetMovementChoice();
-      resetMovementScanState();
-      resetResultView();
-      showView(goTo);
+    function showMovementLocations() {
+      stopCamera();
+      currentMovementLocation = "";
+      scannedCode = "";
+      closeOtherLocation();
+      showView("movementLocation");
+      locationTiles[0].focus();
     }
 
-    async function sendManualCode() {
-      const manualValue = buildBairCode(manualTypeField.value, manualCodeField.value);
+    function addMovement(code, nextStep) {
+      if (sendInFlight || !currentMovementLocation || !isValidBairCode(code)) return;
 
-      if (!manualValue) {
-        setStatus(manualStatusBox, "Saisis un code au format 4 chiffres.", "error");
-        updateMovementControls();
-        return;
+      pendingMovements.push({ location: currentMovementLocation, qrData: code });
+      renderBatch();
+
+      if (nextStep === "camera") {
+        startMovementCapture();
+      } else if (nextStep === "manual") {
+        resetManualEntry();
+        manualCodeField.focus();
+      } else {
+        showMovementLocations();
       }
-
-      if (!isValidBairCode(manualValue)) {
-        setStatus(manualStatusBox, "Le format doit être BAIR91C XXXX ou BAIR91 XXXX.", "error");
-        return;
-      }
-
-      setStatus(manualStatusBox, "Envoi manuel en cours...");
-      setLastReadout(manualValue, "Saisie manuelle");
-      await submitMovement(manualValue, "manuel");
     }
 
     async function searchBairMovement() {
@@ -1128,74 +1199,63 @@
         welcomeOverlay.classList.add("hidden");
       });
 
-      goMovementBtn.addEventListener("click", () => {
-        resetMovementChoice();
-        resetMovementScanState();
-        showView("movementLocation");
-      });
+      goMovementBtn.addEventListener("click", showMovementLocations);
 
       goConsultationBtn.addEventListener("click", () => {
         setStatus(searchResult, "Aucune recherche lancée.");
         showView("consultation");
       });
 
-      backFromLocationBtn.addEventListener("click", async () => {
-        await exitMovementFlow("home");
+      backFromLocationBtn.addEventListener("click", () => {
+        showView("home");
       });
-
-      cancelMovementBtn.addEventListener("click", async () => {
-        await exitMovementFlow("home");
-      });
-
-      newScanBtn.addEventListener("click", async () => {
-        await exitMovementFlow("home");
-      });
+      backFromScanBtn.addEventListener("click", showMovementLocations);
+      cancelScanResultBtn.addEventListener("click", showMovementLocations);
+      scanStayBtn.addEventListener("click", () => addMovement(scannedCode, "camera"));
+      scanChangeLocationBtn.addEventListener("click", () => addMovement(scannedCode, "locations"));
+      sendBatchBtn.addEventListener("click", sendMovementBatch);
 
       backFromConsultationBtn.addEventListener("click", () => {
         showView("home");
       });
 
-      locationField.addEventListener("change", async () => {
-        updateLocationFields();
-        if (getResolvedLocation()) {
-          await launchMovementFlow();
+      locationTiles.forEach((tile) => {
+        if (tile.dataset.location) {
+          tile.addEventListener("click", () => launchMovementFlow(tile.dataset.location));
         }
       });
-
-      chariotNumberField.addEventListener("change", async () => {
-        updateMovementControls();
-        if (getResolvedLocation()) {
-          await launchMovementFlow();
+      otherTile.addEventListener("click", () => {
+        if (otherTile.getAttribute("aria-expanded") === "true") {
+          closeOtherLocation();
+          return;
         }
+        otherTile.setAttribute("aria-expanded", "true");
+        otherWrap.classList.remove("hidden");
+        otherLocationField.focus();
       });
-
-      logTypeField.addEventListener("change", async () => {
-        updateMovementControls();
-        if (getResolvedLocation()) {
-          await launchMovementFlow();
-        }
-      });
-
       otherLocationField.addEventListener("input", () => {
-        updateMovementControls();
+        otherContinueBtn.disabled = !otherLocationField.value.trim();
+      });
+      otherWrap.addEventListener("submit", (event) => {
+        event.preventDefault();
+        launchMovementFlow(otherLocationField.value.trim());
       });
 
-      otherLocationField.addEventListener("change", async () => {
-        if (getResolvedLocation()) {
-          await launchMovementFlow();
-        }
-      });
-
-      manualTypeField.addEventListener("change", updateMovementControls);
+      manualTypeField.addEventListener("change", updateManualControls);
       manualCodeField.addEventListener("input", () => {
         manualCodeField.value = keepDigitsOnly(manualCodeField.value);
-        updateMovementControls();
+        updateManualControls();
       });
-      manualSendBtn.addEventListener("click", sendManualCode);
-      openManualBtn.addEventListener("click", async () => {
-        await stopCamera();
-        openManualFallback("manual");
+      manualPanel.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const nextStep = event.submitter === manualChangeLocationBtn ? "locations" : "manual";
+        addMovement(buildBairCode(manualTypeField.value, manualCodeField.value), nextStep);
       });
+      openManualBtn.addEventListener("click", () => {
+        openManualFallback();
+        manualCodeField.focus();
+      });
+      scanWithCameraBtn.addEventListener("click", startMovementCapture);
 
       zoomRange.addEventListener("input", async () => {
         await applyZoom(zoomRange.value);
@@ -1206,10 +1266,7 @@
       });
       searchBtn.addEventListener("click", searchBairMovement);
 
-      updateLocationFields();
-      updateMovementControls();
-      resetMovementScanState();
-      resetResultView();
+      renderBatch();
       setStatus(searchResult, "Aucune recherche lancée.");
     }
 

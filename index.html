@@ -1,1280 +1,628 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="fr">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Scanner code-barre BAIRS</title>
-  <script src="https://unpkg.com/html5-qrcode" defer></script>
-  <script src="https://cdn.jsdelivr.net/npm/@undecaf/zbar-wasm@0.9.15/dist/index.js" defer></script>
-  <script src="https://cdn.jsdelivr.net/npm/@undecaf/barcode-detector-polyfill@0.9.23/dist/index.js" defer></script>
-  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
-  <style>
-    :root {
-      --bg: #0f1115;
-      --surface: #171a21;
-      --surface-2: #1d212a;
-      --surface-3: #12151b;
-      --ink: #f3f4f6;
-      --muted: #a1a1aa;
-      --accent: #f3f4f6;
-      --accent-ink: #111318;
-      --accent-glow: rgba(243, 244, 246, 0.08);
-      --border: #2a2f3a;
-      --danger: #fb7185;
-      --ok: #4ade80;
-    }
-
-    * {
-      box-sizing: border-box;
-    }
-
-    body {
-      margin: 0;
-      min-height: 100vh;
-      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
-      color: var(--ink);
-      background: var(--bg);
-      display: grid;
-      place-items: center;
-      padding: 24px;
-    }
-
-    button,
-    input,
-    select {
-      font: inherit;
-    }
-
-    .app {
-      width: min(100%, 860px);
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 18px;
-      padding: 24px;
-    }
-
-    h1,
-    h2,
-    p {
-      margin: 0;
-    }
-
-    h1 {
-      font-size: clamp(1.9rem, 4vw, 2.5rem);
-      line-height: 1.05;
-      letter-spacing: -0.02em;
-    }
-
-    .intro {
-      margin-top: 10px;
-      color: var(--muted);
-      line-height: 1.5;
-    }
-
-    .hero-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(9, 11, 15, 0.62);
-      backdrop-filter: blur(10px);
-      display: grid;
-      place-items: center;
-      padding: 24px;
-      z-index: 10;
-    }
-
-    .hero-dialog {
-      width: min(100%, 560px);
-      background: rgba(23, 26, 33, 0.94);
-      border: 1px solid rgba(243, 244, 246, 0.12);
-      border-radius: 20px;
-      padding: 24px;
-      box-shadow: 0 18px 60px rgba(0, 0, 0, 0.35);
-    }
-
-    .hero-eyebrow {
-      margin-bottom: 10px;
-      color: #d4d4d8;
-      font-size: 0.85rem;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-    }
-
-    .hero-title {
-      font-size: clamp(1.7rem, 4vw, 2.3rem);
-      line-height: 1.05;
-      margin-bottom: 10px;
-    }
-
-    .hero-copy {
-      color: var(--muted);
-      margin-bottom: 18px;
-      line-height: 1.5;
-    }
-
-    .hero-warning {
-      margin-bottom: 18px;
-      padding: 14px 16px;
-      border-radius: 12px;
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid rgba(243, 244, 246, 0.1);
-      line-height: 1.5;
-    }
-
-    .grid {
-      display: grid;
-      gap: 16px;
-      margin-top: 24px;
-    }
-
-    .view {
-      display: none;
-      gap: 16px;
-    }
-
-    .view.active {
-      display: grid;
-    }
-
-    .section {
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 18px;
-    }
-
-    .section-title {
-      margin-bottom: 12px;
-      font-size: 1rem;
-      font-weight: 700;
-    }
-
-    .hint {
-      color: var(--muted);
-      font-size: 0.94rem;
-      line-height: 1.5;
-    }
-
-    .choice-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 16px;
-    }
-
-    .choice-card {
-      display: grid;
-      gap: 10px;
-      padding: 18px;
-      border-radius: 14px;
-      border: 1px solid var(--border);
-      background: var(--surface-2);
-    }
-
-    .choice-card h2 {
-      font-size: 1.15rem;
-    }
-
-    .choice-card p {
-      color: var(--muted);
-      line-height: 1.5;
-    }
-
-    label {
-      display: block;
-      margin-bottom: 8px;
-      font-weight: 600;
-    }
-
-    input,
-    select {
-      width: 100%;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px 14px;
-      background: var(--surface-3);
-      color: var(--ink);
-      transition: border-color 120ms ease, box-shadow 120ms ease, background 120ms ease;
-    }
-
-    input:focus,
-    select:focus {
-      outline: none;
-      border-color: #4b5563;
-      box-shadow: 0 0 0 4px var(--accent-glow);
-      background: #101319;
-    }
-
-    select {
-      appearance: none;
-      background-image:
-        linear-gradient(45deg, transparent 50%, #9ca3af 50%),
-        linear-gradient(135deg, #9ca3af 50%, transparent 50%);
-      background-position:
-        calc(100% - 22px) calc(50% - 3px),
-        calc(100% - 16px) calc(50% - 3px);
-      background-size: 6px 6px, 6px 6px;
-      background-repeat: no-repeat;
-      padding-right: 44px;
-    }
-
-    .location-grid {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 10px;
-      margin-top: 16px;
-    }
-
-    .location-tile {
-      min-height: 64px;
-      padding: 10px 12px;
-      background: var(--surface-3);
-      color: var(--ink);
-      border: 1px solid #434b5b;
-      font-weight: 700;
-    }
-
-    .location-tile:hover,
-    .location-tile[aria-expanded="true"] {
-      border-color: var(--accent);
-    }
-
-    .location-tile:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
-    }
-
-    .other-location,
-    .movement-batch .actions {
-      margin-top: 16px;
-    }
-
-    .pending-movements {
-      max-height: 190px;
-      overflow-y: auto;
-      margin: 12px 0 0;
-      padding: 0;
-      list-style: none;
-    }
-
-    .pending-movements li {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      justify-content: space-between;
-      padding: 8px 0;
-      border-top: 1px solid var(--border);
-      overflow-wrap: anywhere;
-    }
-
-    .pending-movement-details {
-      display: grid;
-      gap: 4px;
-      min-width: 0;
-    }
-
-    .pending-movements span {
-      color: var(--muted);
-    }
-
-    .remove-movement {
-      flex-shrink: 0;
-      min-height: 44px;
-      padding: 8px 10px;
-      border: 1px solid rgba(251, 113, 133, 0.35);
-      background: var(--surface-3);
-      color: var(--danger);
-    }
-
-    .actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
-    }
-
-    button {
-      border: 0;
-      border-radius: 10px;
-      padding: 12px 16px;
-      cursor: pointer;
-      transition: transform 120ms ease, opacity 120ms ease, background 120ms ease;
-    }
-
-    button:hover {
-      transform: translateY(-1px);
-    }
-
-    button:disabled {
-      cursor: not-allowed;
-      opacity: 0.6;
-      transform: none;
-    }
-
-    .primary {
-      background: var(--accent);
-      color: var(--accent-ink);
-      font-weight: 700;
-    }
-
-    .secondary {
-      background: #222733;
-      color: var(--ink);
-      font-weight: 600;
-      border: 1px solid var(--border);
-    }
-
-    .capture-toolbar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-bottom: 12px;
-    }
-
-    .capture-toolbar .section-title {
-      margin: 0;
-    }
-
-    .manual-entry-button {
-      min-height: 44px;
-    }
-
-    .camera {
-      position: relative;
-      overflow: hidden;
-      border-radius: 12px;
-      border: 1px solid var(--border);
-      background: #0b0d12;
-      width: min(100%, 420px);
-      aspect-ratio: 1 / 1;
-      margin: 0 auto;
-    }
-
-    #reader {
-      width: 100%;
-      height: 100%;
-    }
-
-    #reader > div,
-    #reader__scan_region,
-    #reader__dashboard {
-      height: 100%;
-    }
-
-    #reader video {
-      width: 100%;
-      height: 100% !important;
-      object-fit: cover;
-    }
-
-    .camera-live-text {
-      position: absolute;
-      left: 12px;
-      right: 12px;
-      bottom: 12px;
-      z-index: 4;
-      padding: 10px 12px;
-      border-radius: 10px;
-      background: rgba(15, 17, 21, 0.82);
-      border: 1px solid rgba(243, 244, 246, 0.16);
-      color: var(--ink);
-      font-size: 0.95rem;
-      line-height: 1.35;
-      backdrop-filter: blur(6px);
-      pointer-events: none;
-    }
-
-    .camera-live-text strong {
-      color: #d4d4d8;
-      font-weight: 600;
-    }
-
-    .camera-toolbar {
-      display: grid;
-      gap: 12px;
-      margin-top: 12px;
-    }
-
-    .zoom-wrap {
-      display: none;
-      gap: 8px;
-    }
-
-    .zoom-wrap.visible {
-      display: grid;
-    }
-
-    input[type="range"] {
-      padding: 0;
-      background: transparent;
-      box-shadow: none;
-      border: 0;
-    }
-
-    .pill {
-      display: inline-flex;
-      align-items: center;
-      width: fit-content;
-      padding: 8px 12px;
-      border-radius: 999px;
-      background: var(--surface-3);
-      border: 1px solid var(--border);
-      color: var(--muted);
-      font-size: 0.9rem;
-    }
-
-    .status {
-      padding: 14px 16px;
-      border-radius: 10px;
-      background: var(--surface-3);
-      color: var(--ink);
-      border: 1px solid var(--border);
-      line-height: 1.5;
-    }
-
-    .status.ok {
-      border-color: rgba(74, 222, 128, 0.35);
-      background: rgba(20, 83, 45, 0.2);
-      color: var(--ok);
-    }
-
-    .status.error {
-      border-color: rgba(251, 113, 133, 0.35);
-      background: rgba(136, 19, 55, 0.2);
-      color: var(--danger);
-    }
-
-    .summary {
-      display: grid;
-      gap: 12px;
-    }
-
-    .summary-card {
-      padding: 14px 16px;
-      border-radius: 12px;
-      background: var(--surface-3);
-      border: 1px solid var(--border);
-      line-height: 1.5;
-      word-break: break-word;
-    }
-
-    .summary-card strong {
-      color: #d4d4d8;
-      font-weight: 600;
-    }
-
-    .hidden {
-      display: none !important;
-    }
-
-    @media (max-width: 640px) {
-      .app {
-        padding: 20px;
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>BAIR · CIS Palaiseau</title>
+    <script src="https://unpkg.com/html5-qrcode" defer></script>
+    <style>
+      * {
+        box-sizing: border-box;
       }
-
-      .choice-grid {
-        grid-template-columns: 1fr;
-      }
-
-      .location-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-
-      .manual-entry-button {
-        width: 100%;
-      }
-    }
-
-    @media (max-width: 420px) {
       body {
+        margin: 0;
+        background: #0b1118;
+        color: #edf3f8;
+        font:
+          16px system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 480px;
+        margin: auto;
+        min-height: 100dvh;
+        background: #111b26;
+        display: flex;
+        flex-direction: column;
+      }
+      header {
+        padding: 22px;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        border-bottom: 1px solid #293847;
+      }
+      header strong {
+        font-size: 20px;
+        letter-spacing: 1px;
+      }
+      small,
+      .muted {
+        color: #a7bacb;
+      }
+      header button {
+        margin-left: auto;
+        width: auto;
         padding: 12px;
+        background: #253546;
       }
-
-      .app,
-      #movementLocationView .section {
+      button,
+      input,
+      select {
+        font: inherit;
+      }
+      button {
+        border: 0;
+        border-radius: 12px;
+        background: #27394b;
+        color: white;
+        padding: 16px;
+        width: 100%;
+        font-weight: 650;
+        cursor: pointer;
+        min-height: 48px;
+      }
+      button:focus-visible,
+      input:focus-visible {
+        outline: 3px solid #70b7ff;
+        outline-offset: 3px;
+      }
+      button:disabled {
+        opacity: 0.35;
+        cursor: not-allowed;
+      }
+      .red {
+        background: #b91c1c;
+      }
+      .green {
+        background: #167344;
+      }
+      .ghost {
+        background: transparent;
+        border: 1px solid #405365;
+      }
+      .logo {
+        background: #b91c1c;
+        border-radius: 12px;
+        padding: 12px;
+        font-weight: 900;
+      }
+      section {
+        padding: 22px;
+        flex: 1;
+      }
+      h1 {
+        font-size: 28px;
+        line-height: 1.15;
+        margin: 12px 0;
+      }
+      h2 {
+        font-size: 18px;
+        margin: 20px 0 10px;
+      }
+      p {
+        line-height: 1.5;
+      }
+      .tile {
+        text-align: left;
+        padding: 25px;
+        margin: 10px 0;
+        min-height: 140px;
+        font-size: 23px;
+      }
+      .tile small {
+        display: block;
+        font-weight: 400;
+        font-size: 14px;
+        margin-top: 8px;
+        color: #e3eaf1;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 9px;
+      }
+      .panel {
+        background: #203041;
+        padding: 16px;
+        border-radius: 12px;
+        margin: 12px 0;
+      }
+      .step {
+        font-size: 12px;
+        color: #fca5a5;
+        font-weight: 800;
+        letter-spacing: 1px;
+      }
+      .progress {
+        height: 4px;
+        background: #344557;
+        border-radius: 5px;
+        margin: 12px 0 24px;
+      }
+      .progress i {
+        display: block;
+        background: #ef4444;
+        height: 4px;
+        border-radius: 5px;
+      }
+      .actions {
+        position: sticky;
+        bottom: 0;
+        padding: 16px 22px;
+        background: #111b26;
+        border-top: 1px solid #293847;
+        display: grid;
+        gap: 9px;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      .row button {
+        width: auto;
+        padding: 10px;
+      }
+      .notice {
+        padding: 13px;
+        border-radius: 9px;
+        background: #44341d;
+        color: #ffdc94;
+        margin: 12px 0;
+      }
+      .ok {
+        background: #163c2b;
+        color: #a8f3c5;
+      }
+      .scanner {
+        background: #080e15;
+        border: 1px solid #405365;
+        border-radius: 14px;
+        padding: 22px;
+        text-align: center;
+        margin: 15px 0;
+      }
+      .barcode {
+        height: 85px;
+        margin: 15px auto;
+        max-width: 240px;
+        background: repeating-linear-gradient(
+          90deg,
+          #d9e3eb 0 2px,
+          transparent 2px 6px,
+          #d9e3eb 6px 10px,
+          transparent 10px 15px
+        );
+        position: relative;
+      }
+      .barcode:after {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 50%;
+        height: 2px;
+        background: #ef4444;
+        box-shadow: 0 0 10px red;
+      }
+      input,
+      select {
+        width: 100%;
+        background: #0b1520;
+        border: 1px solid #526779;
+        border-radius: 9px;
         padding: 14px;
+        color: white;
+        margin: 8px 0 12px;
+      }
+      label {
+        display: block;
+        color: #c5d3df;
+        font-size: 14px;
+      }
+      .center {
+        text-align: center;
+      }
+      .big {
+        font-size: 42px;
+        font-weight: 800;
+      }
+      .tag {
+        font-size: 11px;
+        letter-spacing: 1px;
+        color: #fcd38b;
+      }
+      footer {
+        text-align: center;
+        padding: 15px;
+        color: #91a5b7;
+        font-size: 12px;
+      }
+      details {
+        margin-top: 18px;
+        color: #a7bacb;
+      }
+      summary {
+        cursor: pointer;
+      }
+      button + button {
+        margin-top: 0;
       }
 
-      .location-tile {
-        padding-inline: 6px;
-        font-size: 0.875rem;
-        overflow-wrap: anywhere;
+      .destination-instruction {
+        font-weight: 400;
       }
-    }
-  </style>
-</head>
-<body>
-  <div id="welcomeOverlay" class="hero-backdrop">
-    <div class="hero-dialog">
-      <p class="hero-eyebrow">Centre De Secours</p>
-      <h2 class="hero-title">Application pour les pompiers de Palaiseau</h2>
-      <p class="hero-copy">
-        Cette application permet de scanner et retrouver les mouvements des BAIRS du centre.
-      </p>
-      <div class="hero-warning">
-        Merci de n'utiliser cette application que si vous faites partie du personnel du centre de secours.
-      </div>
-      <button id="welcomeBtn" class="primary" type="button">Accéder à l'application</button>
-    </div>
-  </div>
-
-  <main class="app">
-    <h1>Scanner code-barre BAIRS</h1>
-    <p class="intro">Choisis le parcours voulu pour enregistrer ou consulter un mouvement.</p>
-
-    <section class="grid">
-      <div id="homeView" class="view active">
-        <div class="choice-grid">
-          <div class="choice-card">
-            <h2>Mouvement</h2>
-            <p>Choix de l'emplacement, scan ou saisie manuelle, puis envoi groupé.</p>
-            <button id="goMovementBtn" class="primary" type="button">Ouvrir Mouvement</button>
-          </div>
-          <div class="choice-card">
-            <h2>Consultation</h2>
-            <p>Recherche rapide du dernier mouvement d'une BAIR à partir de sa génération et de son numéro.</p>
-            <button id="goConsultationBtn" class="secondary" type="button">Ouvrir Consultation</button>
-          </div>
-        </div>
-      </div>
-
-      <div id="movementLocationView" class="view">
-        <div id="movementBatch" class="section movement-batch hidden">
-          <h2 id="batchTitle" class="section-title">Bouteilles en attente</h2>
-          <ul id="pendingMovements" class="pending-movements" aria-labelledby="batchTitle"></ul>
-          <div id="batchActions" class="actions">
-            <button id="sendBatchBtn" class="primary" type="button">Envoyer le lot</button>
-          </div>
-          <div id="batchStatusWrap" class="hidden" style="margin-top: 12px;">
-            <div id="batchStatus" class="status" role="status"></div>
-          </div>
-        </div>
-
-        <div class="section">
-          <h2 class="section-title">Mouvement</h2>
-          <p id="locationHint" class="hint">Choisis l'emplacement de la bouteille. La caméra s'ouvrira automatiquement.</p>
-          <div id="locationGrid" class="location-grid" role="group" aria-labelledby="locationHint">
-            <button class="location-tile" type="button" data-location="RESERVE CIS">RÉSERVE CIS</button>
-            <button class="location-tile" type="button" data-location="FPT">FPT</button>
-            <button class="location-tile" type="button" data-location="BEA">BEA</button>
-            <button class="location-tile" type="button" data-location="EPS">EPS</button>
-            <button class="location-tile" type="button" data-location="CCEMS">CCEMS</button>
-            <button class="location-tile" type="button" data-location="VAR">VAR</button>
-            <button class="location-tile" type="button" data-location="LOG GONFLAGE">LOG GONFLAGE</button>
-            <button class="location-tile" type="button" data-location="LOG MAINTENANCE">LOG MAINTENANCE</button>
-            <button class="location-tile" type="button" data-location="JOG">JOG</button>
-            <button class="location-tile" type="button" data-location="PLUS PRESENT AU CS">PLUS PRESENTE AU CS (DEBUG)</button>
-            <button id="otherTile" class="location-tile" type="button" aria-expanded="false" aria-controls="otherWrap">AUTRE CS</button>
-          </div>
-
-          <form id="otherWrap" class="other-location hidden">
-            <label for="otherLocation">Préciser l'emplacement</label>
-            <input id="otherLocation" type="text" placeholder="Saisir l'emplacement" required>
-            <div class="actions" style="margin-top: 12px;">
-              <button id="otherContinueBtn" class="secondary" type="submit" disabled>Continuer vers le scan</button>
-            </div>
-          </form>
-        </div>
-
-        <div class="actions">
-          <button id="backFromLocationBtn" class="secondary" type="button">Retour</button>
-        </div>
-      </div>
-
-      <div id="movementScanView" class="view">
-        <div class="section">
-          <h2 class="section-title">Mouvement</h2>
-          <div class="actions">
-            <div id="movementLocationPill" class="pill" tabindex="-1">Emplacement : en attente</div>
-            <button id="backFromScanBtn" class="secondary" type="button">Retour aux emplacements</button>
-          </div>
-        </div>
-
-        <div id="cameraPanel" class="section">
-          <div class="capture-toolbar">
-            <h2 class="section-title">Caméra</h2>
-            <button id="openManualBtn" class="primary manual-entry-button" type="button">Saisie manuelle</button>
-          </div>
-          <div class="camera">
-            <div id="reader"></div>
-            <div id="liveDetectedText" class="camera-live-text hidden" aria-live="polite"></div>
-          </div>
-          <div class="camera-toolbar">
-            <div id="zoomWrap" class="zoom-wrap">
-              <label for="zoomRange">Zoom</label>
-              <input id="zoomRange" type="range" min="1" max="1" step="0.1" value="1">
-            </div>
-            <p class="hint">La caméra se ferme automatiquement après 10 secondes si aucun scan valide n'est détecté.</p>
-          </div>
-          <div id="lastReadout" class="summary-card" style="margin-top: 12px;"><strong>Dernière lecture :</strong> en attente</div>
-          <div id="cameraStatus" class="status" style="margin-top: 12px;">En attente d'un scan valide.</div>
-        </div>
-
-        <form id="manualPanel" class="section hidden">
-          <div class="capture-toolbar">
-            <h2 class="section-title">Saisie manuelle</h2>
-            <button id="scanWithCameraBtn" class="secondary" type="button">Scanner avec la caméra</button>
-          </div>
-          <div id="manualStatus" class="status hidden" role="status" style="margin-bottom: 12px;"></div>
-          <label for="manualType">Type BAIR</label>
-          <select id="manualType">
-            <option value="BAIR91C">BAIR91C</option>
-            <option value="BAIR91">BAIR91</option>
-          </select>
-          <label for="manualCode" style="margin-top: 12px;">Numéro</label>
-          <input id="manualCode" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="Ex. 1240">
-          <div class="actions" style="margin-top: 12px;">
-            <button id="manualStayBtn" class="primary" type="submit" disabled>Ajouter et rester ici</button>
-            <button id="manualChangeLocationBtn" class="secondary" type="submit" disabled>Ajouter et changer d’emplacement</button>
-          </div>
-        </form>
-      </div>
-
-      <div id="resultView" class="view">
-        <div class="section">
-          <h2 class="section-title">Scan détecté</h2>
-          <div class="summary">
-            <div class="summary-card"><strong>Emplacement :</strong> <span id="resultLocation"></span></div>
-            <div class="summary-card"><strong>Bouteille :</strong> <span id="resultCode"></span></div>
-          </div>
-        </div>
-
-        <div class="actions">
-          <button id="scanStayBtn" class="primary" type="button">Ajouter et rester ici</button>
-          <button id="scanChangeLocationBtn" class="secondary" type="button">Ajouter et changer d’emplacement</button>
-          <button id="cancelScanResultBtn" class="secondary" type="button">Annuler</button>
-        </div>
-      </div>
-
-      <div id="consultationView" class="view">
-        <div class="section">
-          <h2 class="section-title">Consultation</h2>
-          <label for="searchType">Génération BAIR</label>
-          <select id="searchType">
-            <option value="BAIR91C">BAIR91C</option>
-            <option value="BAIR91">BAIR91</option>
-          </select>
-          <label for="searchCode" style="margin-top: 12px;">Numéro</label>
-          <input id="searchCode" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="Ex. 1240">
-          <div class="actions" style="margin-top: 12px;">
-            <button id="searchBtn" class="primary" type="button">Rechercher</button>
-            <button id="backFromConsultationBtn" class="secondary" type="button">Retour</button>
-          </div>
-          <div id="searchResult" class="status" style="margin-top: 12px; white-space: pre-line;">Aucune recherche lancée.</div>
-        </div>
-      </div>
-
-      <div class="section">
-        <p class="hint">Pour la caméra sur téléphone, ouvre cette page en HTTPS ou via un serveur local.</p>
-      </div>
-    </section>
-  </main>
-
-  <script>
-    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwGuU9BcJTLmO8DxSl2on_tj9C6OrqwhFH0EY9lRu2mxDwyfPvHjfTGVIzEShjWJIkm/exec";
-    const BAIR_PATTERN = /^(BAIR91C|BAIR91) \d{4}$/;
-    const SCAN_TIMEOUT_MS = 10000;
-
-    let cameraSession = null;
-    let cameraCleanup = Promise.resolve();
-    let sendInFlight = false;
-    let searchInFlight = false;
-    let scanTimeoutId = null;
-    let currentMovementLocation = "";
-    let scannedCode = "";
-    let scannerLibraryReady = false;
-    let zoomSupported = false;
-    const pendingMovements = [];
-
-    const views = {
-      home: document.getElementById("homeView"),
-      movementLocation: document.getElementById("movementLocationView"),
-      movementScan: document.getElementById("movementScanView"),
-      result: document.getElementById("resultView"),
-      consultation: document.getElementById("consultationView")
-    };
-
-    const welcomeOverlay = document.getElementById("welcomeOverlay");
-    const welcomeBtn = document.getElementById("welcomeBtn");
-    const goMovementBtn = document.getElementById("goMovementBtn");
-    const goConsultationBtn = document.getElementById("goConsultationBtn");
-    const backFromLocationBtn = document.getElementById("backFromLocationBtn");
-    const backFromScanBtn = document.getElementById("backFromScanBtn");
-    const scanStayBtn = document.getElementById("scanStayBtn");
-    const scanChangeLocationBtn = document.getElementById("scanChangeLocationBtn");
-    const cancelScanResultBtn = document.getElementById("cancelScanResultBtn");
-    const backFromConsultationBtn = document.getElementById("backFromConsultationBtn");
-
-    const locationTiles = document.querySelectorAll("#locationGrid .location-tile");
-    const otherTile = document.getElementById("otherTile");
-    const otherWrap = document.getElementById("otherWrap");
-    const otherLocationField = document.getElementById("otherLocation");
-    const otherContinueBtn = document.getElementById("otherContinueBtn");
-
-    const movementBatch = document.getElementById("movementBatch");
-    const batchTitle = document.getElementById("batchTitle");
-    const pendingMovementsList = document.getElementById("pendingMovements");
-    const batchActions = document.getElementById("batchActions");
-    const sendBatchBtn = document.getElementById("sendBatchBtn");
-    const batchStatusWrap = document.getElementById("batchStatusWrap");
-    const batchStatus = document.getElementById("batchStatus");
-
-    const movementLocationPill = document.getElementById("movementLocationPill");
-    const cameraPanel = document.getElementById("cameraPanel");
-    const manualPanel = document.getElementById("manualPanel");
-    const readerId = "reader";
-    const liveDetectedText = document.getElementById("liveDetectedText");
-    const lastReadout = document.getElementById("lastReadout");
-    const cameraStatusBox = document.getElementById("cameraStatus");
-    const openManualBtn = document.getElementById("openManualBtn");
-    const scanWithCameraBtn = document.getElementById("scanWithCameraBtn");
-    const zoomWrap = document.getElementById("zoomWrap");
-    const zoomRange = document.getElementById("zoomRange");
-
-    const manualTypeField = document.getElementById("manualType");
-    const manualCodeField = document.getElementById("manualCode");
-    const manualStayBtn = document.getElementById("manualStayBtn");
-    const manualChangeLocationBtn = document.getElementById("manualChangeLocationBtn");
-    const manualStatusBox = document.getElementById("manualStatus");
-
-    const resultLocation = document.getElementById("resultLocation");
-    const resultCode = document.getElementById("resultCode");
-
-    const searchTypeField = document.getElementById("searchType");
-    const searchCodeField = document.getElementById("searchCode");
-    const searchBtn = document.getElementById("searchBtn");
-    const searchResult = document.getElementById("searchResult");
-
-    function showView(viewName) {
-      Object.entries(views).forEach(([name, node]) => {
-        node.classList.toggle("active", name === viewName);
-      });
-    }
-
-    function keepDigitsOnly(value) {
-      return String(value || "").replace(/\D+/g, "").slice(0, 4);
-    }
-
-    function buildBairCode(typeValue, numberValue) {
-      const prefix = String(typeValue || "").trim();
-      const digits = keepDigitsOnly(numberValue);
-
-      if (!prefix || digits.length !== 4) {
-        return "";
+      .destination-instruction strong {
+        color: #6ee7a1;
       }
-
-      return `${prefix} ${digits}`;
-    }
-
-    function isValidBairCode(value) {
-      return BAIR_PATTERN.test(String(value || "").trim());
-    }
-
-    function setStatus(target, message, type = "") {
-      if (!target) return;
-
-      target.textContent = message;
-      target.className = "status";
-      if (type) {
-        target.classList.add(type);
+      #reader {
+        width: 100%;
+        overflow: hidden;
+        border-radius: 10px;
+        min-height: 180px;
       }
-    }
-
-    function setReadout(target, label, value) {
-      const prefix = document.createElement("strong");
-      prefix.textContent = `${label} :`;
-      target.replaceChildren(prefix, ` ${value}`);
-    }
-
-    function closeOtherLocation() {
-      otherTile.setAttribute("aria-expanded", "false");
-      otherWrap.classList.add("hidden");
-      otherLocationField.value = "";
-      otherContinueBtn.disabled = true;
-    }
-
-    function updateManualControls() {
-      const manualValue = buildBairCode(manualTypeField.value, manualCodeField.value);
-      const disabled = !currentMovementLocation || !isValidBairCode(manualValue);
-      manualStayBtn.disabled = disabled;
-      manualChangeLocationBtn.disabled = disabled;
-    }
-
-    function resetManualEntry() {
-      manualCodeField.value = "";
-      manualStatusBox.classList.add("hidden");
-      updateManualControls();
-    }
-
-    function resetMovementScanState() {
-      scannedCode = "";
-      liveDetectedText.classList.add("hidden");
-      liveDetectedText.textContent = "";
-      setReadout(lastReadout, "Dernière lecture", "en attente");
-      setStatus(cameraStatusBox, "En attente d'un scan valide.");
-      cameraPanel.classList.remove("hidden");
-      manualPanel.classList.add("hidden");
-      zoomWrap.classList.remove("visible");
-      resetManualEntry();
-    }
-
-    function cancelScanTimeout() {
-      if (scanTimeoutId) {
-        window.clearTimeout(scanTimeoutId);
-        scanTimeoutId = null;
+      #reader video {
+        width: 100%;
+        object-fit: cover;
       }
-    }
-
-    function openManualFallback(message = "") {
-      stopCamera();
-      cameraPanel.classList.add("hidden");
-      manualPanel.classList.remove("hidden");
-      setStatus(manualStatusBox, message, message ? "error" : "");
-      manualStatusBox.classList.toggle("hidden", !message);
-      updateManualControls();
-    }
-
-    async function waitForScannerLibrary(timeoutMs = 4000) {
-      const startAt = Date.now();
-
-      while (Date.now() - startAt < timeoutMs) {
-        if (window.Html5Qrcode && typeof window.Html5Qrcode === "function") {
-          return true;
-        }
-        await new Promise((resolve) => window.setTimeout(resolve, 120));
+      .remove-button {
+        background: transparent;
+        border: 1px solid #ef4444;
+        color: #ffb4b4;
       }
-
-      return Boolean(window.Html5Qrcode && typeof window.Html5Qrcode === "function");
-    }
-
-    function getSupportedFormats() {
-      if (!window.Html5QrcodeSupportedFormats) {
-        return undefined;
+      .notice.error {
+        background: #471e24;
+        color: #ffc1c1;
       }
-
-      return [window.Html5QrcodeSupportedFormats.CODE_128].filter((format) => typeof format === "number");
-    }
-
-    function getScannerInstance() {
-      const formatsToSupport = getSupportedFormats();
-      return new window.Html5Qrcode(
-        readerId,
-        formatsToSupport ? { formatsToSupport } : undefined
-      );
-    }
-
-    function getScanBox(viewfinderWidth, viewfinderHeight) {
-      const minEdge = Math.min(viewfinderWidth, viewfinderHeight);
-      const isLandscape = viewfinderWidth > viewfinderHeight;
-
-      if (isLandscape) {
-        return {
-          width: Math.min(viewfinderWidth, Math.max(260, Math.floor(viewfinderWidth * 0.82))),
-          height: Math.min(viewfinderHeight, Math.max(120, Math.floor(minEdge * 0.36)))
-        };
+      input[type="checkbox"] {
+        width: auto;
+        margin: 0 8px 0 0;
       }
-
-      return {
-        width: Math.min(viewfinderWidth, Math.max(220, Math.floor(viewfinderWidth * 0.88))),
-        height: Math.min(viewfinderHeight, Math.max(110, Math.floor(minEdge * 0.30)))
+      button:focus-visible,
+      input:focus-visible,
+      select:focus-visible {
+        outline: 3px solid #70b7ff;
+        outline-offset: 3px;
+      }
+      .actions[hidden] {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="logo">BAIR</div>
+        <div><strong>CIS PALAISEAU</strong><br /><small>Gestion des bouteilles</small></div>
+        <button onclick="goHome()" aria-label="Accueil">⌂</button>
+      </header>
+      <section id="view"></section>
+      <div id="actions" class="actions" hidden></div>
+      <footer>CIS PALAISEAU · GESTION DES BOUTEILLES</footer>
+    </main>
+    <script>
+      const SCRIPT_URL =
+        "https://script.google.com/macros/s/AKfycbwGuU9BcJTLmO8DxSl2on_tj9C6OrqwhFH0EY9lRu2mxDwyfPvHjfTGVIzEShjWJIkm/exec";
+      const groups = {
+        Réserve: ["RÉSERVE CIS"],
+        Engins: ["FPT", "BEA", "EPS", "CCEMS", "VAR", "JOG"],
+        Logistique: ["LOG GONFLAGE", "LOG MAINTENANCE"],
+        Extérieur: ["AUTRE CS", "PLUS PRÉSENTE AU CS"],
       };
-    }
-
-    function stopCamera() {
-      cancelScanTimeout();
-      const session = cameraSession;
-      cameraSession = null;
-      zoomSupported = false;
-      zoomWrap.classList.remove("visible");
-
-      if (!session?.scanner) return;
-
-      // A manual entry can begin while the camera is still opening.
-      cameraCleanup = cameraCleanup.then(async () => {
-        try {
-          await session.started;
-          await session.scanner.stop();
-        } finally {
-          await session.scanner.clear();
-        }
-      }).catch(() => {});
-    }
-
-    function detectZoomAvailability(scanner) {
-      zoomSupported = false;
-      zoomWrap.classList.remove("visible");
-
-      if (typeof scanner.getRunningTrackCapabilities !== "function") {
-        return;
-      }
-
+      const pattern = /^(BAIR91C|BAIR91) \d{4}$/;
+      let page = "home",
+        dest = "",
+        lot = [],
+        capture = "choice",
+        manualType = "BAIR91C",
+        msg = "",
+        good = false,
+        done = 0,
+        doneGroups = [],
+        sending = false,
+        other = false;
+      let scanner = null,
+        cameraGeneration = 0,
+        cameraCleanup = Promise.resolve();
       try {
-        const capabilities = scanner.getRunningTrackCapabilities() || {};
-        const zoom = capabilities.zoom;
-
-        if (!zoom || typeof zoom.min !== "number" || typeof zoom.max !== "number") {
+        const saved = JSON.parse(localStorage.getItem("bair-pending-movements") || "[]");
+        if (Array.isArray(saved))
+          lot = saved.filter((x) => x && typeof x.location === "string" && pattern.test(x.qrData));
+      } catch (_) {}
+      function save() {
+        try {
+          localStorage.setItem("bair-pending-movements", JSON.stringify(lot));
+        } catch (_) {}
+      }
+      function esc(s) {
+        return String(s).replace(
+          /[&<>"']/g,
+          (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
+        );
+      }
+      function grouped(items = lot) {
+        return [...new Set(items.map((x) => x.location))].map((d) => ({
+          dest: d,
+          items: items.filter((x) => x.location === d),
+        }));
+      }
+      function stopCamera() {
+        cameraGeneration++;
+        const old = scanner;
+        scanner = null;
+        if (old)
+          cameraCleanup = cameraCleanup.then(async () => {
+            try {
+              await old.started;
+              await old.instance.stop();
+            } catch (_) {}
+            try {
+              await old.instance.clear();
+            } catch (_) {}
+          });
+      }
+      function go(p) {
+        if (sending) return;
+        stopCamera();
+        page = p;
+        capture = "choice";
+        msg = "";
+        render();
+        window.scrollTo(0, 0);
+      }
+      function goHome() {
+        go("home");
+      }
+      function choose(d, isOther = false) {
+        dest = d;
+        other = isOther;
+        go("scan");
+      }
+      function chooseOther() {
+        const field = document.getElementById("otherLocation");
+        const value = field.value.trim();
+        if (!value) {
+          field.focus();
           return;
         }
-
-        zoomRange.min = String(zoom.min);
-        zoomRange.max = String(zoom.max);
-        zoomRange.step = String(zoom.step || 0.1);
-        zoomRange.value = String(zoom.min);
-        zoomSupported = true;
-        zoomWrap.classList.add("visible");
-      } catch (error) {
+        choose(value, true);
       }
-    }
-
-    async function applyZoom(value) {
-      const scanner = cameraSession?.scanner;
-      if (!zoomSupported || !scanner || typeof scanner.applyVideoConstraints !== "function") {
-        return;
+      function summary(edit = false) {
+        return grouped()
+          .map(
+            (g) =>
+              `<div class="panel"><div class="row"><strong>${esc(g.dest)}</strong><small>${g.items.length} BAIR</small></div>${g.items.map((x) => `<div class="row" style="margin-top:8px"><span>${esc(x.qrData)}</span>${edit ? `<button class="remove-button" ${sending ? "disabled" : ""} onclick="remove(${lot.indexOf(x)})">Supprimer</button>` : ""}</div>`).join("")}${edit && page === "scan" && g.dest !== dest ? `<button class="ghost" style="margin-top:10px" onclick="chooseSaved(${lot.indexOf(g.items[0])})">Compléter ce lot</button>` : ""}</div>`,
+          )
+          .join("");
       }
-
-      try {
-        await scanner.applyVideoConstraints({
-          advanced: [{ zoom: Number(value) }]
-        });
-      } catch (error) {
+      function chooseSaved(i) {
+        if (lot[i]) choose(lot[i].location, !!lot[i].isOther);
       }
-    }
-
-    async function startCamera() {
-      const session = { scanner: null, started: null };
-      cameraSession = session;
-      await cameraCleanup;
-      if (cameraSession !== session) return;
-
-      const scannerLoaded = await waitForScannerLibrary();
-      if (cameraSession !== session) return;
-      if (!scannerLoaded) {
-        openManualFallback("Le lecteur de codes-barres n'a pas pu se charger.");
-        return;
+      function add(raw) {
+        let id = String(raw).trim();
+        good = false;
+        if (!dest) msg = "Sélectionnez une destination.";
+        else if (!pattern.test(id))
+          msg = "Code invalide : choisissez le type BAIR et saisissez 4 chiffres.";
+        else if (lot.some((x) => x.qrData === id))
+          msg = `Doublon : ${id} déjà affectée à ${lot.find((x) => x.qrData === id).location}. Retirez-la avant de la réaffecter.`;
+        else {
+          lot.push({ qrData: id, location: dest, isOther: other });
+          good = true;
+          msg = `${id} ajoutée à ${dest} — en attente.`;
+          save();
+          if (navigator.vibrate) navigator.vibrate(60);
+        }
+        if (good || capture === "camera") {
+          stopCamera();
+          capture = "choice";
+        }
+        render();
+        if (capture === "manual") document.getElementById("serial")?.focus();
       }
-
-      try {
-        session.scanner = getScannerInstance();
-
-        session.started = session.scanner.start(
-          { facingMode: "environment" },
-          {
-            fps: 10,
-            qrbox: getScanBox,
-            disableFlip: false
-          },
-          (decodedText) => {
-            if (cameraSession === session) handleScanCandidate(decodedText);
-          },
-          () => {}
-        );
-        await session.started;
-        if (cameraSession !== session) return;
-
-        setStatus(cameraStatusBox, "Caméra active. Scan en attente...");
-        detectZoomAvailability(session.scanner);
-        scanTimeoutId = window.setTimeout(() => {
-          if (cameraSession !== session) return;
-          openManualFallback(`Aucun scan valide détecté en ${SCAN_TIMEOUT_MS / 1000} secondes.`);
-        }, SCAN_TIMEOUT_MS);
-      } catch {
-        if (cameraSession === session) {
-          openManualFallback("Impossible d'ouvrir la caméra. Tu peux saisir la bouteille manuellement.");
+      function addManual() {
+        manualType = document.getElementById("type").value;
+        const value = document.getElementById("serial").value.trim();
+        add(manualType + " " + value);
+      }
+      function remove(i) {
+        if (sending) return;
+        stopCamera();
+        lot.splice(i, 1);
+        save();
+        msg = "Bouteille retirée du lot.";
+        good = false;
+        capture = "choice";
+        render();
+      }
+      function openCapture(mode) {
+        stopCamera();
+        capture = mode;
+        msg = "";
+        render();
+        if (mode === "camera") startCamera();
+        else if (mode === "manual") document.getElementById("serial")?.focus();
+      }
+      async function startCamera() {
+        stopCamera();
+        const generation = cameraGeneration;
+        await cameraCleanup;
+        if (generation !== cameraGeneration || page !== "scan" || capture !== "camera") return;
+        if (typeof Html5Qrcode !== "function") {
+          msg = "Lecteur indisponible. Utilisez la saisie manuelle.";
+          good = false;
+          capture = "choice";
+          render();
+          return;
+        }
+        try {
+          const formats = window.Html5QrcodeSupportedFormats
+            ? [window.Html5QrcodeSupportedFormats.CODE_128]
+            : undefined;
+          const instance = new Html5Qrcode(
+            "reader",
+            formats ? { formatsToSupport: formats } : undefined,
+          );
+          const session = { instance, started: null };
+          scanner = session;
+          session.started = instance.start(
+            { facingMode: "environment" },
+            {
+              fps: 10,
+              qrbox: (w, h) => ({
+                width: Math.floor(w * 0.85),
+                height: Math.max(80, Math.floor(h * 0.3)),
+              }),
+            },
+            (code) => {
+              if (scanner !== session) return;
+              const clean = String(code).trim();
+              if (!pattern.test(clean)) {
+                const status = document.getElementById("cameraStatus");
+                if (status)
+                  status.textContent = "Code ignoré : format attendu BAIR91C 1234 ou BAIR91 1234.";
+                return;
+              }
+              stopCamera();
+              add(clean);
+            },
+            () => {},
+          );
+          await session.started;
+        } catch (e) {
+          if (generation === cameraGeneration) {
+            stopCamera();
+            capture = "choice";
+            msg = "Impossible d’ouvrir la caméra. Vous pouvez saisir la bouteille manuellement.";
+            good = false;
+            render();
+          }
         }
       }
-    }
-
-    function handleScanCandidate(decodedText) {
-      const cleanValue = String(decodedText || "").trim();
-      if (!cleanValue) return;
-
-      setReadout(liveDetectedText, "Lecture", cleanValue);
-      liveDetectedText.classList.remove("hidden");
-      setReadout(lastReadout, "Dernière lecture", cleanValue);
-
-      if (!isValidBairCode(cleanValue)) {
-        setStatus(cameraStatusBox, "Code ignoré : format attendu BAIR91C XXXX ou BAIR91 XXXX.", "error");
-        return;
-      }
-
-      stopCamera();
-      scannedCode = cleanValue;
-      resultLocation.textContent = currentMovementLocation;
-      resultCode.textContent = scannedCode;
-      showView("result");
-      scanStayBtn.focus();
-    }
-
-    async function sendToGoogleSheets(location, qrData) {
-      const response = await fetch(SCRIPT_URL, {
-        method: "POST",
-        headers: {
-          "Content-Type": "text/plain;charset=utf-8"
-        },
-        body: JSON.stringify({
-          action: "save",
-          location,
-          qrData
-        })
-      });
-
-      const data = await response.json();
-
-      if (!response.ok || !data.success) {
-        throw new Error(data.message || "La requête Google Sheets a échoué.");
-      }
-
-      return data;
-    }
-
-    function renderBatch(message = "", statusType = "") {
-      const count = pendingMovements.length;
-      backFromScanBtn.textContent = count ? `Voir le lot (${count})` : "Retour aux emplacements";
-      movementBatch.classList.toggle("hidden", !count && !message);
-      batchTitle.textContent = count ? `${count} bouteille${count > 1 ? "s" : ""} en attente` : "Envoi des mouvements";
-      pendingMovementsList.replaceChildren(...pendingMovements.map((movement) => {
-        const { location, qrData } = movement;
-        const item = document.createElement("li");
-        const details = document.createElement("div");
-        const code = document.createElement("strong");
-        const destination = document.createElement("span");
-        const removeBtn = document.createElement("button");
-        details.className = "pending-movement-details";
-        code.textContent = qrData;
-        destination.textContent = location;
-        details.append(code, destination);
-
-        removeBtn.type = "button";
-        removeBtn.className = "remove-movement";
-        removeBtn.textContent = "Supprimer";
-        removeBtn.setAttribute("aria-label", `Supprimer ${qrData} du lot (${location})`);
-        removeBtn.disabled = sendInFlight;
-        removeBtn.addEventListener("click", () => removePendingMovement(movement));
-
-        item.append(details, removeBtn);
-        return item;
-      }));
-      batchActions.classList.toggle("hidden", !count);
-      batchStatusWrap.classList.toggle("hidden", !message);
-      setStatus(batchStatus, message, statusType);
-      sendBatchBtn.disabled = sendInFlight || !count;
-      backFromLocationBtn.disabled = sendInFlight;
-      locationTiles.forEach((tile) => { tile.disabled = sendInFlight; });
-      otherLocationField.disabled = sendInFlight;
-      otherContinueBtn.disabled = sendInFlight || !otherLocationField.value.trim();
-    }
-
-    function removePendingMovement(movement) {
-      const index = pendingMovements.indexOf(movement);
-      if (sendInFlight || index === -1) return;
-
-      pendingMovements.splice(index, 1);
-      renderBatch();
-      const nextRow = pendingMovementsList.children[Math.min(index, pendingMovements.length - 1)];
-      const nextControl = nextRow?.querySelector("button") || locationTiles[0];
-      nextControl.focus();
-    }
-
-    async function sendMovementBatch() {
-      if (sendInFlight || !pendingMovements.length) return;
-
-      sendInFlight = true;
-      const total = pendingMovements.length;
-      let message = "";
-      let statusType = "ok";
-
-      try {
-        while (pendingMovements.length) {
-          const { location, qrData } = pendingMovements[0];
-          renderBatch(`Envoi ${total - pendingMovements.length + 1} sur ${total} en cours…`);
-          await sendToGoogleSheets(location, qrData);
-          // Remove only rows acknowledged by the existing Sheets endpoint.
-          pendingMovements.shift();
-        }
-        message = total === 1 ? "1 bouteille enregistrée." : `${total} bouteilles enregistrées.`;
-      } catch (error) {
-        statusType = "error";
-        const confirmed = total - pendingMovements.length;
-        message = `Envoi interrompu. ${confirmed} sur ${total} confirmé(s). ${error.message}`;
-      } finally {
-        sendInFlight = false;
-        renderBatch(message, statusType);
-      }
-    }
-
-    function launchMovementFlow(location) {
-      if (sendInFlight || !location) return;
-
-      currentMovementLocation = location;
-      closeOtherLocation();
-      movementLocationPill.textContent = `Emplacement : ${currentMovementLocation}`;
-      startMovementCapture();
-    }
-
-    function startMovementCapture() {
-      resetMovementScanState();
-      showView("movementScan");
-      movementLocationPill.focus();
-      startCamera();
-    }
-
-    function showMovementLocations() {
-      stopCamera();
-      currentMovementLocation = "";
-      scannedCode = "";
-      closeOtherLocation();
-      showView("movementLocation");
-      locationTiles[0].focus();
-    }
-
-    function addMovement(code, nextStep) {
-      if (sendInFlight || !currentMovementLocation || !isValidBairCode(code)) return;
-
-      pendingMovements.push({ location: currentMovementLocation, qrData: code });
-      renderBatch();
-
-      if (nextStep === "camera") {
-        startMovementCapture();
-      } else if (nextStep === "manual") {
-        resetManualEntry();
-        manualCodeField.focus();
-      } else {
-        showMovementLocations();
-      }
-    }
-
-    async function searchBairMovement() {
-      const qrData = buildBairCode(searchTypeField.value, searchCodeField.value);
-
-      if (!qrData) {
-        setStatus(searchResult, "Saisis une BAIR avec un numéro à 4 chiffres.", "error");
-        return;
-      }
-
-      searchInFlight = true;
-      searchBtn.disabled = true;
-      setStatus(searchResult, "Recherche du dernier mouvement en cours...");
-
-      try {
+      async function request(action, data) {
         const response = await fetch(SCRIPT_URL, {
           method: "POST",
-          headers: {
-            "Content-Type": "text/plain;charset=utf-8"
-          },
-          body: JSON.stringify({
-            action: "search",
-            qrData
-          })
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ action, ...data }),
         });
-
-        const data = await response.json();
-
-        if (!response.ok || !data.success) {
-          throw new Error(data.message || "Recherche impossible.");
-        }
-
-        if (!data.found) {
-          setStatus(searchResult, `Aucun mouvement trouvé pour ${qrData}.`, "error");
-          return;
-        }
-
-        setStatus(
-          searchResult,
-          `BAIR : ${data.qrData}\nDernier emplacement : ${data.location}\nDernier mouvement : ${data.timestamp}`,
-          "ok"
-        );
-      } catch (error) {
-        setStatus(searchResult, "Échec de la recherche : " + error.message, "error");
-      } finally {
-        searchInFlight = false;
-        searchBtn.disabled = false;
+        const result = await response.json();
+        if (!response.ok || !result.success)
+          throw new Error(result.message || "La requête a échoué.");
+        return result;
       }
-    }
-
-    function bindUi() {
-      if (scannerLibraryReady) return;
-      scannerLibraryReady = true;
-
-      welcomeBtn.addEventListener("click", () => {
-        welcomeOverlay.classList.add("hidden");
-      });
-
-      goMovementBtn.addEventListener("click", showMovementLocations);
-
-      goConsultationBtn.addEventListener("click", () => {
-        setStatus(searchResult, "Aucune recherche lancée.");
-        showView("consultation");
-      });
-
-      backFromLocationBtn.addEventListener("click", () => {
-        showView("home");
-      });
-      backFromScanBtn.addEventListener("click", showMovementLocations);
-      cancelScanResultBtn.addEventListener("click", showMovementLocations);
-      scanStayBtn.addEventListener("click", () => addMovement(scannedCode, "camera"));
-      scanChangeLocationBtn.addEventListener("click", () => addMovement(scannedCode, "locations"));
-      sendBatchBtn.addEventListener("click", sendMovementBatch);
-
-      backFromConsultationBtn.addEventListener("click", () => {
-        showView("home");
-      });
-
-      locationTiles.forEach((tile) => {
-        if (tile.dataset.location) {
-          tile.addEventListener("click", () => launchMovementFlow(tile.dataset.location));
-        }
-      });
-      otherTile.addEventListener("click", () => {
-        if (otherTile.getAttribute("aria-expanded") === "true") {
-          closeOtherLocation();
+      async function commit() {
+        if (sending || !lot.length) return;
+        if (
+          lot.some((x) => x.isOther || x.location === "PLUS PRESENT AU CS") &&
+          !document.getElementById("confirmSensitive")?.checked
+        ) {
+          good = false;
+          msg = "Confirmez explicitement ce mouvement sensible.";
+          const n = document.getElementById("message");
+          n.textContent = msg;
+          n.className = "notice error";
+          n.hidden = false;
           return;
         }
-        otherTile.setAttribute("aria-expanded", "true");
-        otherWrap.classList.remove("hidden");
-        otherLocationField.focus();
-      });
-      otherLocationField.addEventListener("input", () => {
-        otherContinueBtn.disabled = !otherLocationField.value.trim();
-      });
-      otherWrap.addEventListener("submit", (event) => {
-        event.preventDefault();
-        launchMovementFlow(otherLocationField.value.trim());
-      });
-
-      manualTypeField.addEventListener("change", updateManualControls);
-      manualCodeField.addEventListener("input", () => {
-        manualCodeField.value = keepDigitsOnly(manualCodeField.value);
-        updateManualControls();
-      });
-      manualPanel.addEventListener("submit", (event) => {
-        event.preventDefault();
-        const nextStep = event.submitter === manualChangeLocationBtn ? "locations" : "manual";
-        addMovement(buildBairCode(manualTypeField.value, manualCodeField.value), nextStep);
-      });
-      openManualBtn.addEventListener("click", () => {
-        openManualFallback();
-        manualCodeField.focus();
-      });
-      scanWithCameraBtn.addEventListener("click", startMovementCapture);
-
-      zoomRange.addEventListener("input", async () => {
-        await applyZoom(zoomRange.value);
-      });
-
-      searchCodeField.addEventListener("input", () => {
-        searchCodeField.value = keepDigitsOnly(searchCodeField.value);
-      });
-      searchBtn.addEventListener("click", searchBairMovement);
-
-      renderBatch();
-      setStatus(searchResult, "Aucune recherche lancée.");
-    }
-
-    if (document.readyState === "loading") {
-      document.addEventListener("DOMContentLoaded", bindUi);
-    } else {
-      bindUi();
-    }
-  </script>
-</body>
+        const initial = lot.slice(),
+          total = initial.length;
+        doneGroups = grouped(initial).map((g) => ({ dest: g.dest, count: g.items.length }));
+        sending = true;
+        render();
+        try {
+          while (lot.length) {
+            const item = lot[0];
+            document.getElementById("sendProgress").textContent =
+              `Envoi ${total - lot.length + 1} sur ${total}…`;
+            await request("save", { location: item.location, qrData: item.qrData });
+            lot.shift();
+            save();
+          }
+          done = total;
+          sending = false;
+          go("done");
+        } catch (e) {
+          sending = false;
+          good = false;
+          msg = `Envoi interrompu : ${total - lot.length} sur ${total} confirmé(s). ${e.message} Les mouvements restants sont conservés.`;
+          render();
+        }
+      }
+      async function search() {
+        const id =
+            document.getElementById("searchType").value +
+            " " +
+            document.getElementById("q").value.trim(),
+          result = document.getElementById("result");
+        if (!pattern.test(id)) {
+          result.innerHTML = '<div class="notice error">Saisissez un numéro à 4 chiffres.</div>';
+          return;
+        }
+        const btn = document.getElementById("searchBtn");
+        btn.disabled = true;
+        result.innerHTML = '<div class="panel">Recherche en cours…</div>';
+        try {
+          const data = await request("search", { qrData: id });
+          if (!data.found) {
+            result.innerHTML = '<div class="notice">Aucun mouvement trouvé pour ce numéro.</div>';
+            return;
+          }
+          result.innerHTML = `<div class="panel"><small>DERNIER EMPLACEMENT ENREGISTRÉ</small><h1>${esc(data.location)}</h1>${esc(data.qrData)}<p class="muted">${esc(data.timestamp)}</p></div>`;
+        } catch (e) {
+          result.innerHTML = `<div class="notice error">Échec de la recherche : ${esc(e.message)}</div>`;
+        } finally {
+          btn.disabled = false;
+        }
+      }
+      function step(n, label) {
+        return `<div class="step">ÉTAPE ${n} / 3 · ${label}</div><div class="progress"><i style="width:${(n * 100) / 3}%"></i></div>`;
+      }
+      function render() {
+        let v = document.getElementById("view"),
+          a = document.getElementById("actions"),
+          html = "",
+          buttons = "";
+        if (page === "home") {
+          html = `<div class="tag">APPLICATION MÉTIER</div><h1>Que souhaitez-vous faire ?</h1><p class="muted">Suivi des mouvements de bouteilles.</p>${lot.length ? `<button onclick="${dest ? "go('scan')" : "go('dest')"}">Reprendre le lot · ${lot.length} bouteille(s)</button>` : ""}<button class="tile red" onclick="go('${lot.length && dest ? "scan" : "dest"}')">▥ &nbsp; Enregistrer un mouvement<small>Scanner et affecter des bouteilles →</small></button><button class="tile" onclick="go('search')">⌕ &nbsp; Localiser une bouteille<small>Consulter son dernier emplacement →</small></button>`;
+        } else if (page === "dest") {
+          html =
+            step(1, "DESTINATION") +
+            '<h1 class="destination-instruction">INDIQUER L&#39;EMPLACEMENT DE <strong>DESTINATION</strong> DE LA BAIR</h1>' +
+            Object.entries(groups)
+              .map(
+                ([g, ds]) =>
+                  `<h2>${g}</h2><div class="grid">${ds.map((d) => (d === "AUTRE CS" ? `<button onclick="document.getElementById('otherEntry').hidden=false;document.getElementById('otherLocation').focus()">${d}</button>` : `<button onclick="choose('${d === "RÉSERVE CIS" ? "RESERVE CIS" : d === "PLUS PRÉSENTE AU CS" ? "PLUS PRESENT AU CS" : d}')">${d}</button>`)).join("")}</div>`,
+              )
+              .join("") +
+            `<div id="otherEntry" class="panel" hidden><label for="otherLocation">Préciser l’autre centre</label><input id="otherLocation" placeholder="Nom du centre" onkeydown="if(event.key==='Enter')chooseOther()"><button class="red" onclick="chooseOther()">Continuer vers le scan</button></div>`;
+          if (lot.length)
+            html += `<div class="notice">${lot.length} bouteille(s) conservée(s) · ${grouped().length} destination(s)</div>`;
+          buttons = `<button class="ghost" onclick="go('${lot.length && dest ? "scan" : "home"}')">Retour</button>`;
+        } else if (page === "scan") {
+          html =
+            step(2, "IDENTIFICATION") +
+            `<div class="panel"><small>DESTINATION DE LA BAIR</small><div class="row"><h1>${esc(dest)}</h1><button onclick="go('dest')">Changer</button></div></div>${capture === "choice" ? `<button class="red" onclick="openCapture('camera')">SCANNER CODE-BARRE</button><button style="margin-top:9px" onclick="openCapture('manual')">ENTRÉE MANUELLE</button>` : capture === "manual" ? `<div class="panel"><label for="type">Type BAIR</label><select id="type"><option ${manualType === "BAIR91C" ? "selected" : ""}>BAIR91C</option><option ${manualType === "BAIR91" ? "selected" : ""}>BAIR91</option></select><label for="serial">Numéro de bouteille</label><input id="serial" inputmode="numeric" maxlength="4" placeholder="1240" onkeydown="if(event.key==='Enter')addManual()"><button class="red" onclick="addManual()">Valider</button><button class="ghost" style="margin-top:9px" onclick="openCapture('choice')">Annuler</button></div>` : `<div class="scanner"><small>SCANNER DE CODE-BARRES</small><div id="reader"></div><p id="cameraStatus" class="muted">Placez le code-barres dans le cadre.</p><button class="ghost" onclick="openCapture('choice')">Fermer le scanner</button></div>`}<div style="display:grid;gap:9px;margin:18px 0"><button class="green" ${lot.length ? "" : "disabled"} onclick="go('review')">Vérifier les lots avant envoi (${lot.length}) →</button></div><h2>Session en attente · ${lot.length} BAIR</h2><p class="muted">${grouped().length} destination(s) · aucun mouvement enregistré</p>${summary(true)}`;
+        } else if (page === "review") {
+          html =
+            step(3, "VALIDATION") +
+            `<h1>Confirmer les mouvements</h1><div class="panel"><small>TOTAL DE LA SESSION</small><div class="big">${lot.length}</div>BAIR · ${grouped().length} destination(s)</div>${summary(true)}<div class="notice">Les mouvements ne sont pas encore enregistrés.</div>${lot.some((x) => x.isOther || x.location === "PLUS PRESENT AU CS") ? '<label><input type="checkbox" id="confirmSensitive"> Je confirme la sortie / le transfert.</label>' : ""}<p id="sendProgress" role="status"></p>`;
+          buttons = `<button class="green" ${sending || !lot.length ? "disabled" : ""} onclick="commit()">Confirmer tous les mouvements</button><button class="ghost" ${sending ? "disabled" : ""} onclick="go('dest')">Retour aux destinations</button><button class="ghost" ${sending ? "disabled" : ""} onclick="go('${dest ? "scan" : "dest"}')">Retour à la saisie</button>`;
+        } else if (page === "done") {
+          html = `<div class="center"><div style="font-size:72px;color:#6ee7a1">✓</div><h1>Enregistrement réussi</h1><div class="big">${done}</div><p>bouteille(s) enregistrée(s) · ${doneGroups.length} destination(s).</p>${doneGroups.map((g) => `<div class="panel row"><strong>${esc(g.dest)}</strong><span>${g.count} BAIR</span></div>`).join("")}<div class="notice ok">Mouvements enregistrés · aucun mouvement en attente.</div></div>`;
+          buttons = `<button class="red" onclick="go('dest')">Nouveau mouvement</button><button class="ghost" onclick="go('home')">Accueil</button>`;
+        } else if (page === "search") {
+          html = `<h1>Localiser une bouteille</h1><label for="searchType">Type BAIR</label><select id="searchType"><option>BAIR91C</option><option>BAIR91</option></select><label for="q">Numéro de bouteille</label><input id="q" inputmode="numeric" maxlength="4" placeholder="Ex. 1240" onkeydown="if(event.key==='Enter')search()"><button id="searchBtn" class="red" onclick="search()">Rechercher</button><div id="result" aria-live="polite"></div>`;
+          buttons = `<button class="ghost" onclick="go('home')">Retour</button>`;
+        }
+        v.innerHTML =
+          html +
+          `<div id="message" role="status" class="notice ${good ? "ok" : "error"}" ${msg ? "" : "hidden"}>${esc(msg)}</div>`;
+        a.innerHTML = buttons;
+        a.hidden = !buttons;
+      }
+      render();
+    </script>
+  </body>
 </html>
